@@ -1,4 +1,22 @@
-dataset
+# Environment variables and secrets
 .env
-.env.neon
-backups
+.env.*
+!.env.example
+
+# Dataset and database backups
+dataset/
+backups/
+*.backup
+*.dump
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environment
+venv/
+.venv/
+
+# Streamlit secrets
+.streamlit/secrets.toml

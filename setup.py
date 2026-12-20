@@ -1,4 +1,11 @@
+"""
+Purpose:
+Automatically creates the initial project folder structure
+and required empty files.
 
+This script avoids manually creating folders and files.
+Run using: python setup.py
+"""
 from pathlib import Path
 
 # Existing project directory

@@ -8,7 +8,7 @@ Allows users to:
 2. Enter new purchase information.
 3. Calculate purchase value automatically.
 4. Save purchase records into PostgreSQL.
-5. Automatically update customer profiles and RFM scores.
+5. Manually refresh customer profiles and RFM scores.
 6. Retrieve and view existing purchase records.
 """
 
@@ -54,9 +54,8 @@ st.write(
 st.subheader("Purchase Management")
 
 st.info(
-    "Use this application to add new purchase records. "
-    "All new records will be stored separately from "
-    "historical records."
+    "Add new purchase records using this application. "
+    "New records are stored separately from historical records."
 )
 
 
@@ -122,13 +121,16 @@ else:
 
 # 6. Purchase Entry
 st.divider()
-st.subheader("Add New Purchase")
 
-order_date = st.date_input("Order Date")
+st.subheader("Add New Purchase")
 
 col1, col2 = st.columns(2)
 
 with col1:
+
+    order_date = st.date_input(
+        "Order Date"
+    )
 
     unit_price = st.number_input(
         "Purchase Price Per Unit",
@@ -144,14 +146,20 @@ with col1:
         step=1
     )
 
-    state = st.text_input("Shipping Address State")
+    state = st.text_input(
+        "Shipping Address State"
+    )
 
-    title = st.text_input("Product Title")
+    title = st.text_input(
+        "Product Title"
+    )
 
 
 with col2:
 
-    category = st.text_input("Category")
+    category = st.text_input(
+        "Category"
+    )
 
     st.text_input(
         "Survey ResponseID",
@@ -175,15 +183,14 @@ st.write(
 
 
 # 8. Save Purchase Button
-with st.form("purchase_form"):
+submit_button = st.button(
+    "Save Purchase",
+    use_container_width=True,
+    type="primary"
+)
 
-    submit_button = st.form_submit_button(
-        "Save Purchase",
-        use_container_width=True
-    )
 
-
-# 9. Save Purchase and Update Customer Profiles
+# 9. Save Purchase ONLY
 if submit_button:
 
     if selected_response_id is None:
@@ -201,13 +208,16 @@ if submit_button:
             "Quantity": quantity,
             "Shipping Address State": state,
             "Title": title,
-            "ASIN/ISBN (Product Code)": st.session_state.product_code,
+            "ASIN/ISBN (Product Code)": (
+                st.session_state.product_code
+            ),
             "Category": category,
             "Survey ResponseID": selected_response_id,
             "Purchase Value": purchase_value
         }
 
-        # Step 1: Save Purchase
+        # Only insert the purchase record.
+        # No customer profile or RFM refresh here.
         result = insert_purchase(purchase_data)
 
         if result["success"]:
@@ -229,39 +239,10 @@ if submit_button:
                 f"{st.session_state.product_code}"
             )
 
-            # Step 2: Automatically Update Customer Profiles
-            with st.spinner(
-                "Updating customer profiles and RFM scores..."
-            ):
-
-                profile_result = update_customer_profiles()
-
-            if profile_result["success"]:
-
-                st.success(
-                    "Customer profiles and RFM scores "
-                    "updated successfully!"
-                )
-
-                st.write(
-                    f"**Customer Profiles Processed:** "
-                    f"{profile_result['updated_count']}"
-                )
-
-            else:
-
-                st.warning(
-                    "Purchase was saved successfully, "
-                    "but customer profile updates failed."
-                )
-
-                for error in profile_result["errors"]:
-                    st.write(error)
-
-                st.info(
-                    "The saved purchase remains in PostgreSQL. "
-                    "Customer profiles can be refreshed again."
-                )
+            # Generate a new product code for the next purchase
+            st.session_state.product_code = (
+                f"AUTO-{uuid.uuid4().hex[:8].upper()}"
+            )
 
         else:
 
@@ -271,7 +252,54 @@ if submit_button:
                 st.write(error)
 
 
-# 10. View Purchase Records
+# 10. Manual Customer Profile and RFM Refresh
+st.divider()
+
+st.subheader("Customer Profiles & RFM Management")
+
+st.info(
+    "Customer profiles and RFM scores are not updated "
+    "automatically when a purchase is saved. "
+    "Use the button below when you need to refresh them."
+)
+
+refresh_button = st.button(
+    "Refresh Customer Profiles & RFM",
+    use_container_width=True
+)
+
+
+if refresh_button:
+
+    with st.spinner(
+        "Refreshing customer profiles inside PostgreSQL..."
+    ):
+
+        profile_result = update_customer_profiles()
+
+    if profile_result["success"]:
+
+        st.success(
+            "Customer profiles and RFM scores "
+            "updated successfully!"
+        )
+
+        st.write(
+            f"**Customer Profiles Updated:** "
+            f"{profile_result['updated_count']:,}"
+        )
+
+    else:
+
+        st.error(
+            "Customer profile refresh failed."
+        )
+
+        for error in profile_result["errors"]:
+            st.write(error)
+
+
+# 11. View Purchase Records
 st.divider()
 
 st.subheader("View Purchase Records")
